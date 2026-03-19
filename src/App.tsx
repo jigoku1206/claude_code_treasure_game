@@ -6,6 +6,9 @@ import treasureChest from './assets/treasure_opened.png';
 import skeletonChest from './assets/treasure_opened_skeleton.png';
 import chestOpenSound from './audios/chest_open.mp3';
 import evilLaughSound from './audios/chest_open_with_evil_laugh.mp3';
+import keyIcon from './assets/key.png';
+import { useAuth } from './contexts/AuthContext';
+import { UserHeader } from './components/auth/UserHeader';
 
 interface Box {
   id: number;
@@ -17,6 +20,7 @@ export default function App() {
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [score, setScore] = useState(0);
   const [gameEnded, setGameEnded] = useState(false);
+  const { saveScore } = useAuth();
 
   const initializeGame = () => {
     // Randomly assign treasure to one box
@@ -37,13 +41,21 @@ export default function App() {
     initializeGame();
   }, []);
 
+  // Save final score to user account when game ends
+  useEffect(() => {
+    if (gameEnded) {
+      saveScore(score);
+    }
+  }, [gameEnded]);
+
   const openBox = (boxId: number) => {
     if (gameEnded) return;
-    
+
     setBoxes(prevBoxes => {
       const updatedBoxes = prevBoxes.map(box => {
         if (box.id === boxId && !box.isOpen) {
-          const newScore = box.hasTreasure ? score + 100 : score - 50;
+          new Audio(box.hasTreasure ? chestOpenSound : evilLaughSound).play();
+          const newScore = box.hasTreasure ? score + 50 : score - 50;
           setScore(newScore);
           return { ...box, isOpen: true };
         }
@@ -66,24 +78,42 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-amber-50 to-amber-100 flex flex-col items-center justify-center p-8">
+    <div className="min-h-screen bg-gradient-to-b from-amber-50 to-amber-100 flex flex-col">
+      <UserHeader />
+      <div className="flex flex-col items-center justify-center flex-1 p-8">
       <div className="text-center mb-8">
         <h1 className="text-4xl mb-4 text-amber-900">🏴‍☠️ Treasure Hunt Game 🏴‍☠️</h1>
         <p className="text-amber-800 mb-4">
           Click on the treasure chests to discover what's inside!
         </p>
         <p className="text-amber-700 text-sm">
-          💰 Treasure: +$100 | 💀 Skeleton: -$50
+          💰 Treasure: +$50 | 💀 Skeleton: -$50
         </p>
       </div>
 
-      <div className="mb-8">
+      <div className="mb-8 flex items-center gap-6">
         <div className="text-2xl text-center p-4 bg-amber-200/80 backdrop-blur-sm rounded-lg shadow-lg border-2 border-amber-400">
           <span className="text-amber-900">Current Score: </span>
           <span className={`${score >= 0 ? 'text-green-600' : 'text-red-600'}`}>
             ${score}
           </span>
         </div>
+        {gameEnded && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.4 }}
+            className={`text-2xl font-bold px-6 py-4 rounded-full border-4 shadow-lg ${
+              score > 0
+                ? 'bg-green-100 text-green-700 border-green-400'
+                : score === 0
+                ? 'bg-yellow-100 text-yellow-700 border-yellow-400'
+                : 'bg-red-100 text-red-700 border-red-400'
+            }`}
+          >
+            {score > 0 ? 'WIN' : score === 0 ? 'TIE' : 'LOSE'}
+          </motion.div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
@@ -117,6 +147,7 @@ export default function App() {
                       : "Treasure Chest"
                     }
                     className="w-48 h-48 object-contain drop-shadow-lg"
+                    style={!box.isOpen ? { cursor: `url(${keyIcon}) 16 16, pointer` } : {}}
                   />
                   
                   {box.isOpen && (
@@ -147,7 +178,7 @@ export default function App() {
                           : 'bg-red-100 text-red-800 border border-red-300'
                       }`}
                     >
-                      {box.hasTreasure ? '+$100' : '-$50'}
+                      {box.hasTreasure ? '+$50' : '-$50'}
                     </motion.div>
                   ) : (
                     <div className="text-amber-700 p-2">
@@ -188,6 +219,7 @@ export default function App() {
               </Button>
             </motion.div>
           )}
+      </div>
     </div>
   );
 }
